@@ -1,38 +1,32 @@
 #!/data/data/com.termux/files/usr/bin/bash
 set -Eeuo pipefail
 
-# One-command bootstrap for a completely fresh Termux installation.
-# Usage:
-#   curl -fsSL https://raw.githubusercontent.com/aig66201-arch/canon-g1010-printing/main/bootstrap-termux.sh | bash
-
+# One-command fresh setup. Existing checkouts are synced to GitHub's main branch.
 REPO_URL="https://github.com/aig66201-arch/canon-g1010-printing.git"
 REPO_DIR="$HOME/canon-g1010-printing"
 
-say() { printf '\n\033[1;36m[CANON BOOTSTRAP]\033[0m %s\n' "$*"; }
-die() { printf '\n\033[1;31m[ERROR]\033[0m %s\n' "$*" >&2; exit 1; }
+say() { printf '\n[CANON BOOTSTRAP] %s\n' "$*"; }
+die() { printf '\n[ERROR] %s\n' "$*" >&2; exit 1; }
 
-[ -n "${PREFIX:-}" ] && [ -d "$PREFIX" ] || die "Run this script inside the Termux app on Android."
-command -v pkg >/dev/null 2>&1 || die "Termux pkg command was not found. Install the official Termux app first."
+[ -n "${PREFIX:-}" ] && [ -d "$PREFIX" ] || die "Run this inside the Termux app on Android."
+command -v pkg >/dev/null 2>&1 || die "Termux pkg command was not found."
 
-say "Updating fresh Termux package lists..."
+say "Updating Termux..."
 pkg update -y
-say "Upgrading installed Termux packages..."
 pkg upgrade -y
-say "Installing Git and download support..."
 pkg install -y git
 
 if [ -d "$REPO_DIR/.git" ]; then
-  say "Existing repository found. Updating it from GitHub..."
-  git -C "$REPO_DIR" fetch --depth=1 origin main
-  git -C "$REPO_DIR" pull --ff-only origin main
+    say "Syncing existing checkout to GitHub (local tracked changes are replaced)..."
+    git -C "$REPO_DIR" fetch --depth=1 origin main
+    git -C "$REPO_DIR" reset --hard FETCH_HEAD
+elif [ -e "$REPO_DIR" ]; then
+    die "$REPO_DIR exists but is not a Git checkout. Rename it first, then rerun setup."
 else
-  if [ -e "$REPO_DIR" ]; then
-    die "$REPO_DIR already exists but is not a Git repository. Rename or remove it, then run this command again."
-  fi
-  say "Downloading Canon G1010 Printing from GitHub..."
-  git clone --depth=1 "$REPO_URL" "$REPO_DIR"
+    say "Cloning project..."
+    git clone --depth=1 "$REPO_URL" "$REPO_DIR"
 fi
 
-[ -f "$REPO_DIR/install-termux.sh" ] || die "install-termux.sh was not found in the downloaded repository."
-say "Starting the full Termux and Debian dependency installer..."
+[ -f "$REPO_DIR/install-termux.sh" ] || die "install-termux.sh is missing from the repository."
+say "Installing Canon G1010 dependencies and commands..."
 exec bash "$REPO_DIR/install-termux.sh"

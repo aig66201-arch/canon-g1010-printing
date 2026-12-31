@@ -98,14 +98,18 @@ Type this from any directory:
 canon
 ```
 
-The setup manager accepts either the number or letter:
+The setup manager is command-based and does not show an interactive menu. Run one of these commands:
 
-| Choice | Action | What it does |
+| Command | Action | What it does |
 |---|---|---|
-| `1` or `I` | Install | Installs the project and its Termux/Debian dependencies. |
-| `2` or `U` | Update | Fetches the latest GitHub version and reruns the installer. |
-| `3` or `D` | Delete / uninstall | Removes the Canon project; offers an additional option to remove Debian too. |
-| `4` or `Q` | Quit | Exits the setup manager. |
+| `canon install` | Install | Installs or reinstalls the project and dependencies. |
+| `canon update` | Update | Syncs to GitHub `main` and reruns the installer. |
+| `canon delete` | Delete | Removes the Canon project, files, Git checkout, and commands; keeps Debian. |
+| `canon delete-all` | Full delete | Also removes the Debian container and everything inside it. |
+| `canon help` | Help | Shows available commands. |
+
+These commands run without interactive prompts. `canon delete-all` is destructive: it removes all data in the Debian container. `canon update` treats GitHub `main` as authoritative and replaces tracked local changes in the checkout.
+
 
 ### `print` — open the interactive printing interface
 
@@ -135,7 +139,7 @@ cd ~/canon-print
 
 ## Start, stop, and open the web printer
 
-Recommended: open the menu and choose `2` / `S`.
+Recommended: run `print` to open the interactive web printing page.
 
 You can also start it directly:
 
@@ -176,14 +180,14 @@ Choose paper quality, color, page selection, and copy count in the web interface
 
 ## Update the project
 
-Run `canon` and choose `1` / `I` to install or `2` / `U` to update. You can also run the installer manually from the repository checkout:
+Run `canon install` to install or `canon update` to update. These management commands are non-interactive. You can also run the installer manually from the repository checkout:
 
 ```bash
 cd ~/canon-g1010-printing
 bash install-termux.sh
 ```
 
-The menu updater currently uses a fast-forward-only Git pull. If Git reports that local and remote branches have diverged, it cannot safely decide which changes to keep. Do not blindly reset a repository if you have edited files in it.
+The updater now fetches GitHub `main` and hard-resets the checkout to that version, avoiding diverging-branch and fast-forward errors. This intentionally replaces tracked local changes in the Git checkout. If Git reports that local and remote branches have diverged, it cannot safely decide which changes to keep. Do not blindly reset a repository if you have edited files in it.
 
 If you do **not** need any local changes in the checkout and want to replace it with the GitHub version, back up anything important first, then run:
 
@@ -200,15 +204,11 @@ After confirming the new version works, you may remove the backup folder. The wo
 
 ## Uninstall and delete everything
 
-You can uninstall from the setup manager:
+You can uninstall with the setup manager:
 
-1. Run `canon`.
-2. Select `3` or `D`.
-3. Select the removal level.
-4. Read the warning carefully.
-5. Type the exact word `DELETE` when asked to confirm. Any other response cancels the operation.
+Run `canon delete` to remove the Canon project while keeping Debian, or `canon delete-all` to also remove the Debian container. These commands do not prompt for confirmation. Back up documents and Debian data first.
 
-The deletion menu provides these choices:
+The deletion commands provide these choices:
 
 ### Choice 1 — Remove the Canon project only
 
@@ -275,7 +275,7 @@ To apply the fix, update the repository checkout and rerun the installer, or dow
 
 ```bash
 cd ~/canon-g1010-printing
-git pull --rebase --autostash origin main
+git fetch --depth=1 origin main\ngit reset --hard FETCH_HEAD
 bash install-termux.sh
 ```
 

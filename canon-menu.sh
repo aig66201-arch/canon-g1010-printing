@@ -1,70 +1,99 @@
 #!/data/data/com.termux/files/usr/bin/bash
 set -Eeuo pipefail
+
 REPO_URL="https://github.com/aig66201-arch/canon-g1010-printing.git"
 REPO_DIR="$HOME/canon-g1010-printing"
 APP_DIR="$HOME/canon-print"
 BIN_DIR="$HOME/bin"
-cyan='\033[1;36m'; green='\033[1;32m'; yellow='\033[1;33m'; reset='\033[0m'
-info(){ printf "${cyan}%s${reset}\\n" "$*"; }
-ok(){ printf "${green}%s${reset}\\n" "$*"; }
-warn(){ printf "${yellow}%s${reset}\\n" "$*"; }
-pause(){ printf '\\nPress Enter to return...'; read -r _ || true; }
+BRANCH="main"
 
-install_update(){
-  if [ -z "${PREFIX:-}" ] || ! command -v pkg >/dev/null 2>&1; then echo 'Run this inside Termux on Android.'; return 1; fi
-  pkg update -y && pkg upgrade -y && pkg install -y git curl
-  if [ -d "$REPO_DIR/.git" ]; then
-    info 'Fetching the latest GitHub version...'
-    git -C "$REPO_DIR" fetch origin main || return 1
-    # Rebase local commits and temporarily stash uncommitted changes instead of failing on a fast-forward-only pull.
-    if ! git -C "$REPO_DIR" pull --rebase --autostash origin main; then
-      warn 'Update could not be completed automatically. Your local files were not hard-reset.'
-      warn "Resolve the Git issue in: $REPO_DIR, then choose Install / Update again."
-      return 1
+say() { printf '[CANON] %s\n' "$*"; }
+die() { printf '[CANON ERROR] %s\n' "$*" >&2; exit 1; }
+need_termux() { [ -n "${PREFIX:-}" ] && command -v pkg >/dev/null 2>&1 || die "Run this command inside Termux on Android."; }
+
+install_project() {
+    need_termux
+    say "Updating Termux packages..."
+    pkg update -y
+    pkg upgrade -y
+    pkg install -y git curl
+    if [ -d "$REPO_DIR/.git" ]; then
+        say "Syncing repository to GitHub main..."
+        git -C "$REPO_DIR" fetch --depth=1 origin "$BRANCH"
+        git -C "$REPO_DIR" reset --hard FETCH_HEAD
+    elif [ -e "$REPO_DIR" ]; then
+        die "$REPO_DIR exists but is not a Git checkout. Rename it and retry."
+    else
+        say "Cloning repository..."
+        git clone --depth=1 --branch "$BRANCH" "$REPO_URL" "$REPO_DIR"
     fi
-  elif [ -e "$REPO_DIR" ]; then
-    echo "$REPO_DIR exists but is not a Git repository. Rename it and retry."; return 1
-  else
-    git clone --depth=1 "$REPO_URL" "$REPO_DIR" || return 1
-  fi
-  bash "$REPO_DIR/install-termux.sh"
+    bash "$REPO_DIR/install-termux.sh"
 }
 
-uninstall(){
-  echo
-  warn 'DELETE CANON G1010 PRINTING'
-  echo '1) Remove Canon project, uploaded PDFs/jobs, Git checkout, and canon/print commands.'
-  echo '2) Also remove the Debian container (deletes ALL data inside Debian).'
-  echo '3) Cancel'
-  read -rp 'Choose 1, 2 or 3: ' choice
-  case "$choice" in 1|2) ;; *) echo 'Cancelled.'; return 0 ;; esac
-  read -rp 'Type DELETE to confirm: ' confirm
-  [ "$confirm" = 'DELETE' ] || { echo 'Cancelled.'; return 0; }
-  [ -x "$APP_DIR/canon-web-stop" ] && "$APP_DIR/canon-web-stop" >/dev/null 2>&1 || true
-  if [ "$choice" = '2' ] && command -v proot-distro >/dev/null 2>&1; then
-    warn 'Removing Debian container...'
-    proot-distro remove debian || warn 'Debian removal reported an error.'
-  fi
-  rm -rf "$APP_DIR" "$REPO_DIR" "$BIN_DIR/canon" "$BIN_DIR/print"
-  for rc in "$HOME/.bashrc" "$HOME/.profile"; do
-    [ -f "$rc" ] || continue
-    sed -i '/# >>> canon-g1010 commands >>>/,/# <<< canon-g1010 commands <<</d' "$rc" 2>/dev/null || true
-  done
-  ok 'Canon project and its canon/print commands have been removed.'
-  warn 'Shared Termux packages were kept. Choice 1 also keeps the Debian container.'
-  echo 'Close and reopen Termux to clear cached commands.'
-  exit 0
+update_project() {
+    need_termux
+    [ -d "$REPO_DIR/.git" ] || {
+        say "No Git checkout found; running install instead."
+        install_project
+        return
+    }
+    say "Fetching latest GitHub version..."
+    git -C "$REPO_DIR" fetch --depth=1 origin "$BRANCH"
+    # GitHub main is the source of truth. This avoids fast-forward/divergence failures.
+    # Local tracked edits/commits in the checkout are intentionally replaced.
+    git -C "$REPO_DIR" reset --hard FETCH_HEAD
+    say "Applying updated project and dependencies..."
+    bash "$REPO_DIR/install-termux.sh"
 }
 
-while true; do
-  clear 2>/dev/null || true
-  printf "${cyan}========================================\\n  CANON G1010 SETUP MANAGER\\n========================================${reset}\\n"
-  printf ' [1] / [I] Install\\n [2] / [U] Update\\n [3] / [D] Delete / Uninstall\\n [4] / [Q] Quit\\n\\n'
-  read -rp 'Select a number or letter: ' choice || exit 0
-  case "${choice,,}" in
-    1|i|2|u) install_update; pause ;;
-    3|d) uninstall ;;
-    4|q) exit 0 ;;
-    *) warn 'Invalid choice.'; pause ;;
-  esac
-done
+delete_project() {
+    need_termux
+    say "Stopping the Canon web server if running..."
+    [ -x "$APP_DIR/canon-web-stop" ] && "$APP_DIR/canon-web-stop" >/dev/null 2>&1 || true
+    rm -rf "$APP_DIR" "$REPO_DIR"
+    rm -f "$BIN_DIR/canon" "$BIN_DIR/print"
+    for rc in "$HOME/.bashrc" "$HOME/.profile"; do
+        [ -f "$rc" ] || continue
+        sed -i '/# >>> canon-g1010 commands >>>/,/# <<< canon-g1010 commands <<</d' "$rc" 2>/dev/null || true
+    done
+    say "Removed Canon project files, uploaded documents/jobs, Git checkout, and canon/print commands."
+    say "Shared Termux packages and the Debian container were kept."
+    say "To remove Debian too, run: canon delete-all"
+}
+
+delete_all() {
+    delete_project
+    if command -v proot-distro >/dev/null 2>&1; then
+        say "Removing Debian container and ALL data inside it..."
+        proot-distro remove debian
+    else
+        say "proot-distro is not installed; no Debian container was removed."
+    fi
+    say "Canon project and Debian container removal completed."
+}
+
+usage() {
+    cat <<'HELP'
+Canon G1010 setup manager (non-interactive)
+
+Usage:
+  canon install     Install or reinstall the project and dependencies
+  canon update      Replace checkout with latest GitHub main and update install
+  canon delete      Remove Canon files, documents/jobs, and canon/print commands
+  canon delete-all  Same as delete, plus remove the entire Debian container
+  canon help        Show this help
+
+NOTE: update replaces local tracked Git changes in ~/canon-g1010-printing.
+      delete-all permanently removes all data inside the Debian container.
+      The print command remains the interactive printing interface.
+HELP
+}
+
+case "${1:-help}" in
+    install|i) install_project ;;
+    update|u) update_project ;;
+    delete|uninstall|d) delete_project ;;
+    delete-all|purge) delete_all ;;
+    help|-h|--help) usage ;;
+    *) usage >&2; exit 2 ;;
+esac
