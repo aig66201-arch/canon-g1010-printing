@@ -1,184 +1,290 @@
-# Canon G1010 Termux — Local Web-Controlled Printing
+# Canon G1010 Printing for Termux — Complete Guide
 
-This project adds a loopback-only browser control panel to the existing Canon G1010 Termux printing engine. The original terminal workflow remains available.
+A local web control panel and terminal menu for the Canon G1010 printing scripts. This guide covers first-time setup, daily use, updates, troubleshooting, and complete removal.
 
-## Architecture
+> **Important:** This project is intended to run on Android inside Termux. A Canon G1010-compatible PPD/driver is still required inside Debian at `/root/Canon_G1010.ppd`; it is not bundled in this repository. Actual USB printing also requires the Termux:API Android app, the `termux-api` package, a suitable USB OTG connection, and Android USB permission.
 
-`Android browser → http://127.0.0.1:8765 → server.py → booklet_print.sh → booklet_impose.py → Ghostscript/CUPS Gutenprint → termux-usb → print_safe.py → Canon G1010`
+## Contents
 
-The browser only submits validated options and job actions. It does not access USB or run printer commands.
+1. [What the project does](#what-the-project-does)
+2. [First-time setup — easiest method](#first-time-setup--easiest-method)
+3. [First-time setup — manual method](#first-time-setup--manual-method)
+4. [Use the `print` menu](#use-the-print-menu)
+5. [Start, stop, and open the web printer](#start-stop-and-open-the-web-printer)
+6. [Printing modes](#printing-modes)
+7. [Update the project](#update-the-project)
+8. [Uninstall and delete everything](#uninstall-and-delete-everything)
+9. [Troubleshooting](#troubleshooting)
+10. [Files and limitations](#files-and-limitations)
 
-## Existing printing modes
+## What the project does
 
-1. **Normal Printing** — one PDF page per physical side, single-sided.
-2. **Manual Duplex Printing** — selected pages in the existing front/back sequence, with explicit paper reinsertion confirmation.
-3. **Booklet Printing** — existing A4 landscape imposition, two pages per side, blank-page padding to a multiple of four.
+The local browser interface communicates with the Python server on the same Android phone:
 
-The existing quality, color, fast B&W, page selection, copy-count, PDF imposition, Ghostscript/Gutenprint rendering and USB sender are reused. The terminal menu remains available when `booklet_print.sh` is run without `CANON_WEB_JOB_DIR`.
+`Android browser → 127.0.0.1:8765 → server.py → existing print scripts → Debian printing tools → USB → Canon G1010`
 
-## Fastest fresh Termux setup (one command)
+The web server binds to `127.0.0.1` only. It is designed for access from the same phone, not from other devices on Wi-Fi.
 
-For a completely new Termux installation, install the Termux and Termux:API Android apps from the same trusted source first. Then paste this single command into Termux:
+## First-time setup — easiest method
+
+Use this method on a fresh Termux installation. Install the **Termux** Android app and the **Termux:API** Android app from the same trusted source first (for example, F-Droid or the official Termux GitHub releases). Do not mix apps from sources with different signing keys.
+
+1. Open Termux.
+2. Make sure the phone has an internet connection.
+3. Paste and run this command:
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/aig66201-arch/canon-g1010-printing/main/bootstrap-termux.sh | bash
 ```
 
-The bootstrap updates Termux, installs Git, downloads this repository, and launches `install-termux.sh`. The installer then installs the Termux and Debian dependencies, copies the project to `~/canon-print`, and installs the `print` menu command in `~/bin`. After setup, reopen Termux and type `print` to use the menu. Keep an internet connection available throughout the first setup.
+The bootstrap script updates Termux, installs Git, downloads the repository, and runs `install-termux.sh`. The installer installs Termux dependencies, sets up Debian with the required printing packages, copies the project into `~/canon-print`, and installs the `print` command in `~/bin`.
 
-If `curl` is not available for any reason, use the manual Git steps below.
+If the command says `curl: command not found`, use the manual method below. If the command fails because the repository folder already exists, see [Troubleshooting](#troubleshooting).
 
-## Fresh installation on Termux (first setup)
+When setup finishes, close and reopen Termux. You can also run `source ~/.bashrc` in the current shell. Then type:
 
-These steps are for a **new Termux installation with no packages or project files installed yet**.
+```bash
+print
+```
 
-### 1. Install the Android apps
+## First-time setup — manual method
 
-Install **Termux** and **Termux:API** from the same trusted source (preferably F-Droid or the official Termux GitHub releases). The Android Termux:API app is separate from the `termux-api` package installed inside Termux. Do not mix app installs from different sources/signatures.
-
-### 2. Download the project
-
-If you prefer the manual Git installation instead of the one-command bootstrap, use your actual repository URL:
+Use this if you prefer to clone the repository yourself or the one-command bootstrap is unavailable.
 
 ```bash
 pkg update -y
 pkg upgrade -y
-pkg install -y git
+pkg install -y git curl
+
 git clone https://github.com/aig66201-arch/canon-g1010-printing.git
 cd canon-g1010-printing
-```
-
-Alternatively, download the repository ZIP from GitHub, extract it in Termux, and `cd` into the extracted folder.
-
-### 3. Run the one-command installer
-
-```bash
 bash install-termux.sh
 ```
 
-The installer:
-- updates and upgrades Termux packages;
-- installs Termux Python, `proot-distro`, Git and Termux:API command support;
-- installs the Python `rich` package used by the progress display;
-- copies the project into `~/canon-print`;
-- installs a Debian container if one is not already present;
-- updates Debian and installs Python, pypdf, Ghostscript, CUPS and Gutenprint packages;
-- checks whether the expected Canon G1010 PPD is present.
+The installer will:
 
-The first run needs an internet connection and can take several minutes. Accept Android USB permission prompts when they appear.
+- update and upgrade Termux packages;
+- install Python, `proot-distro`, Git, and Termux API command support;
+- install the Python `rich` package used by the progress display;
+- copy the project to `~/canon-print` and create the document/job folders;
+- install the `print` menu command in `~/bin` and add `~/bin` to the shell PATH;
+- install a Debian container if one is not already installed;
+- update Debian and install Python, pypdf, Ghostscript, CUPS, Gutenprint, and USB utilities;
+- check whether `/root/Canon_G1010.ppd` exists inside Debian.
 
-### 4. Start the web server
+The first setup can take several minutes. Keep the phone online and allow package installation to finish. Android may show a USB permission prompt when you first connect or use the printer.
 
-```bash
-cd ~/canon-print
-./canon-web-start
-```
+### Required Canon driver / PPD
 
-Open **http://127.0.0.1:8765** in the Android browser on the same phone.
-
-### Driver requirement
-
-The print engine expects this file inside Debian:
+The project archive does **not** include the Canon G1010-specific PPD. The print engine expects a compatible file at this exact path inside the Debian container:
 
 ```text
 /root/Canon_G1010.ppd
 ```
 
-That PPD is **not included in this project archive**. The installer installs the general Debian printing tools and checks for the file, but it cannot guarantee that the Canon G1010-specific driver is installed. Obtain a compatible driver/PPD for the Canon G1010 and install it at that exact Debian path before attempting to print. Do not rename an unrelated printer PPD to make the check pass.
+Install a compatible Canon G1010 driver/PPD there before attempting to print. Do not rename an unrelated printer's PPD to this filename. The general Debian printing packages installed by the setup script do not by themselves guarantee that the Canon G1010-specific driver is present.
 
-The Android **Termux:API app** must also be installed, in addition to the Termux `termux-api` package, for USB access to work.
+The **Termux:API Android app** is separate from the `termux-api` package installed in Termux. Both are needed for the USB integration.
 
-## Interactive `print` command (menu controls)
+## Use the `print` menu
 
-After installation, close and reopen Termux (or run `source ~/.bashrc`). Then type `print` from any directory. Choose either the number or letter shown in the menu:
+After installation, type this from any directory:
 
-- `1` / `I` — install or update from the GitHub repository;
-- `2` / `S` — start the local web-print server;
-- `3` / `T` — stop the server;
-- `4` / `C` — check server status;
-- `5` / `U` — uninstall/delete the project;
-- `6` / `Q` — quit.
+```bash
+print
+```
 
-The uninstall menu offers two removal levels. The first removes the project folder (`~/canon-print`, including stored documents and jobs), the Git checkout (`~/canon-g1010-printing`) and the `print` command. The second does the same and also removes the `debian` proot-distro container; **this deletes all data inside that Debian container**, including anything unrelated that you stored there. Both options leave shared Termux packages installed (such as Git, Python and proot-distro), because those packages may be used by other scripts. The uninstall asks you to type `DELETE` before proceeding.
+If Termux says `print: command not found`, close and reopen Termux, or run:
 
-## Start / stop / status
+```bash
+source ~/.bashrc
+export PATH="$HOME/bin:$PATH"
+print
+```
 
-From Termux:
+The menu accepts either the number or the letter shown:
+
+| Choice | Action | What it does |
+|---|---|---|
+| `1` or `I` | Install / update | Downloads or updates the GitHub project and runs the installer. |
+| `2` or `S` | Start web printing | Starts the local web server and displays its address. |
+| `3` or `T` | Stop web server | Stops the local web server. |
+| `4` or `C` | Check status | Checks whether the web server is running. |
+| `5` or `U` | Uninstall / delete | Opens the removal choices described below. |
+| `6` or `Q` | Quit | Exits the menu. |
+
+## Start, stop, and open the web printer
+
+Recommended: open the menu and choose `2` / `S`.
+
+You can also start it directly:
 
 ```bash
 cd ~/canon-print
 ./canon-web-start
+```
+
+Open this address in the Android browser on the **same phone**:
+
+```text
+http://127.0.0.1:8765
+```
+
+Check server status:
+
+```bash
+cd ~/canon-print
 ./canon-web-status
 ```
 
-Open this address in the Android browser on the same phone:
-
-**http://127.0.0.1:8765**
-
-Stop the web server:
+Stop the server:
 
 ```bash
+cd ~/canon-print
 ./canon-web-stop
 ```
 
-Restart it:
+To restart it, stop it and then start it again. Do not start multiple copies of the server.
+
+## Printing modes
+
+1. **Normal Printing** — one PDF page per physical side, single-sided.
+2. **Manual Duplex Printing** — prints the selected pages in the existing front/back sequence and waits for you to reinsert the paper and confirm before the back pass.
+3. **Booklet Printing** — prepares A4 landscape booklet imposition, two pages per side, and pads blank pages to a multiple of four.
+
+Choose paper quality, color, page selection, and copy count in the web interface. Follow the paper-reinsertion instructions and first test the orientation with one copy. The printer cannot report reliable physical page-completion status through this script.
+
+## Update the project
+
+The menu's `1` / `I` option performs the update/install workflow. You can also run the installer manually from the repository checkout:
 
 ```bash
-./canon-web-stop
-./canon-web-start
+cd ~/canon-g1010-printing
+bash install-termux.sh
 ```
 
-The server binds only to `127.0.0.1`. It is not intended to be accessed from another device on Wi-Fi. The service has no cloud dependency and the web assets are stored locally.
+The menu updater currently uses a fast-forward-only Git pull. If Git reports that local and remote branches have diverged, it cannot safely decide which changes to keep. Do not blindly reset a repository if you have edited files in it.
 
-## Web workflow
+If you do **not** need any local changes in the checkout and want to replace it with the GitHub version, back up anything important first, then run:
 
-1. Select a PDF. The browser displays a local native PDF preview.
-2. The file is uploaded once to the local Termux server for validation and page counting.
-3. Choose Normal, Manual Duplex or Booklet mode.
-4. Choose pages, quality, color and copies.
-5. Start the job. The server creates an isolated job folder and launches the existing `booklet_print.sh` engine in a non-interactive mode.
-6. For Manual Duplex and Booklet, the job pauses after the front pass. Reinsert the paper and press **Continue Printing Back Side** in the browser.
-7. Refreshing or closing the browser does not send a continuation request. The browser can reconnect to the active job using its saved job ID.
+```bash
+cd ~
+mv canon-g1010-printing canon-g1010-printing-backup
+# Download a clean copy:
+git clone https://github.com/aig66201-arch/canon-g1010-printing.git
+cd canon-g1010-printing
+bash install-termux.sh
+```
 
-## Job and file storage
+After confirming the new version works, you may remove the backup folder. The working application copy is `~/canon-print`; the Git checkout is `~/canon-g1010-printing`.
+
+## Uninstall and delete everything
+
+You can uninstall from the interactive menu:
+
+1. Run `print`.
+2. Select `5` or `U`.
+3. Select the removal level.
+4. Read the warning carefully.
+5. Type the exact word `DELETE` when asked to confirm. Any other response cancels the operation.
+
+The menu provides these choices:
+
+### Choice 1 — Remove the Canon project only
+
+This removes:
+
+- `~/canon-print` — the installed project, uploaded PDFs, job folders, and logs;
+- `~/canon-g1010-printing` — the Git repository checkout;
+- `~/bin/print` — the menu command;
+- the PATH entries added by this project in `~/.bashrc` and `~/.profile`.
+
+It **does not** remove shared Termux packages or the Debian container. This is the safer choice if you use Debian or the installed packages for other work.
+
+### Choice 2 — Remove the Canon project and Debian container
+
+This performs everything in Choice 1 and also runs:
+
+```bash
+proot-distro remove debian
+```
+
+**Warning:** This deletes all data inside the Debian container, including files and applications unrelated to Canon printing. Back up anything you need from Debian before choosing this option.
+
+### What uninstall leaves behind
+
+Both choices leave shared Termux packages such as Git, Python, and `proot-distro` installed. They may be used by other Termux projects, so the uninstall script intentionally does not remove them. Choice 1 also leaves the Debian container installed.
+
+After uninstall, close and reopen Termux so the current shell no longer has a cached `print` command. The project is removed from the paths listed above; this is not a factory reset of Termux.
+
+### Manual removal if the menu is unavailable
+
+If the `print` command no longer works, you can remove the project files manually. This is equivalent to the project-only removal (Choice 1):
+
+```bash
+cd ~
+cd ~/canon-print 2>/dev/null && ./canon-web-stop || true
+rm -rf "$HOME/canon-print"
+rm -rf "$HOME/canon-g1010-printing"
+rm -f "$HOME/bin/print"
+```
+
+Remove only the PATH block inserted by this project from `~/.bashrc` and `~/.profile` if it remains. The block is marked with these comments:
+
+```bash
+# >>> canon-g1010-print command >>>
+export PATH="$HOME/bin:$PATH"
+# <<< canon-g1010-print command <<<
+```
+
+If you also intentionally want to delete the Debian container, first make sure you have backed up its contents, then run:
+
+```bash
+proot-distro remove debian
+```
+
+Do not remove the entire `~/bin` directory or uninstall shared packages just to remove this project; other commands may use them.
+
+## Troubleshooting
+
+### `print: command not found`
+
+Run `source ~/.bashrc`, then `export PATH="$HOME/bin:$PATH"`. If it still fails, check that `~/bin/print` exists and is executable. You can rerun `bash ~/canon-g1010-printing/install-termux.sh` if the repository checkout is present.
+
+### `fatal: repository ... does not exist`
+
+Make sure you are using the real repository URL:
+
+```text
+https://github.com/aig66201-arch/canon-g1010-printing.git
+```
+
+Do not leave placeholder text such as `YOUR_GITHUB_REPOSITORY_URL` in commands or scripts.
+
+### Git says branches have diverged / cannot fast-forward
+
+This means the local checkout and GitHub have different commit histories. First back up local edits. If you do not need them, use the clean-clone steps in [Update the project](#update-the-project). Do not run `git reset --hard` unless you understand that it discards local tracked changes.
+
+### Web page does not open
+
+Confirm the server is running with `print` → `4` / `C`, or run `cd ~/canon-print && ./canon-web-status`. Start it with `print` → `2` / `S`. Open `http://127.0.0.1:8765` on the same phone.
+
+### USB printer is not detected
+
+Check that the Termux:API Android app and the Termux `termux-api` package are both installed from compatible sources. Connect the printer through a suitable USB OTG adapter and accept the Android USB permission prompt. A USB connection and permission prompt are required; this project cannot bypass Android's USB permission system.
+
+### Canon driver / PPD warning
+
+The installer checks for `/root/Canon_G1010.ppd` inside Debian but does not provide that Canon-specific file. Install a compatible G1010 PPD at the required path before printing.
+
+## Files and limitations
 
 - Uploaded source documents: `~/canon-print/documents/<document-id>/`
-- Per-job work, logs and status: `~/canon-print/jobs/<job-id>/`
+- Per-job work, logs, and status: `~/canon-print/jobs/<job-id>/`
 - Server log: `~/canon-print/server.log`
 - Server PID file: `~/canon-print/.canon-web-server.pid`
-- Existing global print lock: `~/canon-print/.booklet-print.lock`
+- Print lock: `~/canon-print/.booklet-print.lock`
 
-Uploaded source PDFs are retained until manually removed from the documents directory. Per-job files and logs are retained for diagnosis; remove old job folders only after confirming no job process is using them. The server does not delete original documents.
+Uploaded PDFs remain until manually deleted or the project is uninstalled. Job folders and logs are retained for diagnosis. Do not delete the print lock while a print process may still be active; first verify that no `booklet_print.sh`, `termux-usb`, or `print_safe.py` process is running.
 
-The existing global lock still prevents overlapping printer jobs. If the terminal or server is force-killed, do not remove `.booklet-print.lock` until you have verified no `booklet_print.sh`, `termux-usb` or `print_safe.py` process is active.
-
-## Progress and completion semantics
-
-The browser polls the local server once per second. It shows the existing USB sender's byte progress, copy information, current stage and job log.
-
-**USB transmission completion is not proof of physical print completion.** The G1010 does not provide confirmed page-completion feedback through this script. Check the physical output.
-
-## Manual paper reinsertion
-
-The web page waits for an explicit confirmation before the back pass. Follow the physical paper orientation established by a one-copy test on the actual G1010. The script cannot sense sheet orientation or detect whether paper was correctly reinserted.
-
-## Cancellation and recovery
-
-- Cancel requests signal the active print process group and prevent a not-yet-started back pass.
-- Pages already physically printed or transmitted cannot be recalled.
-- USB transmission is not automatically retried after an uncertain failure, to avoid duplicate pages.
-- If the server restarts while a child print process is still alive, it does not launch a duplicate. Existing job state is retained and can still accept a valid back-pass confirmation.
-- If the server restarts after the print process has ended but before it recorded the final result, the job is marked interrupted rather than guessed complete.
-- Browser disconnection does not cancel a job.
-
-## Important limitations / hardware verification
-
-Automated checks can verify syntax, local HTTP behavior, document validation wiring, PDF page preparation and state transitions. They cannot certify the real USB endpoint, Android USB permission prompt behavior, printer feed orientation, ink output or physical completion.
-
-A connected Canon G1010 and USB OTG adapter are required to verify:
-- actual USB permission and endpoint selection;
-- Normal, Manual Duplex and Booklet physical output;
-- back-side reinsertion orientation;
-- disconnect/cancel behavior during real USB transmission.
-
-Do a one-copy paper-orientation test before using multiple copies.
+The browser can show USB transmission progress, but transmission completion does **not** prove that the printer physically completed every page. Check the paper output. Real hardware testing is still needed to verify USB behavior, paper feed orientation, print quality, and physical completion on your own Canon G1010.
