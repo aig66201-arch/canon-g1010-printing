@@ -266,6 +266,28 @@ proot-distro remove debian
 Do not remove the entire `~/bin` directory or uninstall shared packages just to remove this project; other commands may use them.
 
 ## Troubleshooting
+### Error: `container 'debian' already exists`
+
+This means Debian is already registered in `proot-distro`; it is not necessary to install it again. The updated installer first tests whether it can log in to the existing container and reuses it. It only attempts installation when the container is not accessible.
+
+If you still see this error with an older installer, update the repository and rerun setup:
+
+```bash
+cd ~/canon-g1010-printing
+git fetch --depth=1 origin main
+git reset --hard FETCH_HEAD
+bash install-termux.sh
+```
+
+If the container exists but cannot be entered, inspect its state with:
+
+```bash
+proot-distro list
+proot-distro login debian
+```
+
+Do not run `proot-distro remove debian` unless you intend to erase the entire Debian container and all data stored inside it.
+
 
 ### Installer reports `cp: cannot create .../.git/objects/...: Permission denied`
 

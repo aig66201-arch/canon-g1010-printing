@@ -48,10 +48,22 @@ done
 export PATH="$HOME/bin:$PATH"
 
 say "Checking the Debian container..."
-if ! proot-distro list 2>/dev/null | grep -qE '(^|[[:space:]])debian([[:space:]]|$)'; then
-    proot-distro install debian
+# Do not rely on parsing `proot-distro list`: its display format can vary
+# between proot-distro versions. A successful login proves the container exists
+# and is usable. This also avoids the "container already exists" install error.
+if proot-distro login debian -- true >/dev/null 2>&1; then
+    say "Debian is already installed and accessible; reusing it."
 else
-    say "Debian is already installed."
+    say "Debian is not accessible; attempting first-time installation..."
+    if proot-distro install debian; then
+        say "Debian installed."
+    elif proot-distro login debian -- true >/dev/null 2>&1; then
+        # Some versions can report an install error even though the named
+        # container is present. Recheck and continue only if login works.
+        say "Debian container exists and is accessible; continuing."
+    else
+        die "Could not install or access the Debian container. Check proot-distro output and run: proot-distro list"
+    fi
 fi
 
 say "Installing Debian PDF and printing tools (this may take a while)..."
