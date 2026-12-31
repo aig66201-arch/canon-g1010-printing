@@ -267,6 +267,20 @@ Do not remove the entire `~/bin` directory or uninstall shared packages just to 
 
 ## Troubleshooting
 
+### Installer reports `cp: cannot create .../.git/objects/...: Permission denied`
+
+Older installer versions copied the repository's hidden `.git` folder into the application directory. Git pack files inside `.git/objects/pack` may have permissions that prevent copying. The installed application does not need Git metadata, so the fixed installer copies project files while explicitly excluding `.git`.
+
+To apply the fix, update the repository checkout and rerun the installer, or download the corrected project archive. The installer now copies files into `~/canon-print` without copying `.git`:
+
+```bash
+cd ~/canon-g1010-printing
+git pull --rebase --autostash origin main
+bash install-termux.sh
+```
+
+If Git cannot update because the branches diverged, back up any local edits first and follow the clean-clone instructions in [Update the project](#update-the-project). Do not delete `~/canon-print` unless you have backed up documents or jobs stored there.
+
 ### `print: command not found`
 
 Run `source ~/.bashrc`, then `export PATH="$HOME/bin:$PATH"`. If it still fails, check that `~/bin/print` exists and is executable. You can rerun `bash ~/canon-g1010-printing/install-termux.sh` if the repository checkout is present.

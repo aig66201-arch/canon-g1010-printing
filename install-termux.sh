@@ -21,9 +21,12 @@ say "Installing Termux requirements..."
 pkg install -y python proot-distro termux-api git
 python -m pip install rich
 
-say "Copying project files into $BASE ..."
+say "Copying project files into $BASE (excluding Git metadata)..."
 mkdir -p "$BASE"
-cp -a "$SCRIPT_DIR/." "$BASE/"
+# The repository's .git directory can contain large packed objects with
+# restrictive permissions. It is not needed by the installed application.
+# Copy each top-level project item except .git, preserving normal file modes.
+find "$SCRIPT_DIR" -mindepth 1 -maxdepth 1 ! -name '.git' -exec cp -a -t "$BASE" -- {} +
 mkdir -p "$BASE/jobs" "$BASE/documents"
 cd "$BASE"
 chmod +x ./*.sh ./canon-web-start ./canon-web-stop ./canon-web-status ./install-termux.sh 2>/dev/null || true
