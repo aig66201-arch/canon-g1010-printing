@@ -16,6 +16,18 @@ The browser only submits validated options and job actions. It does not access U
 
 The existing quality, color, fast B&W, page selection, copy-count, PDF imposition, Ghostscript/Gutenprint rendering and USB sender are reused. The terminal menu remains available when `booklet_print.sh` is run without `CANON_WEB_JOB_DIR`.
 
+## Fastest fresh Termux setup (one command)
+
+For a completely new Termux installation, install the Termux and Termux:API Android apps from the same trusted source first. Then paste this single command into Termux:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/aig66201-arch/canon-g1010-printing/main/bootstrap-termux.sh | bash
+```
+
+The bootstrap updates Termux, installs Git, downloads this repository, and launches `install-termux.sh`. The installer then installs the Termux and Debian dependencies and copies the project to `~/canon-print`. Keep an internet connection available throughout the first setup.
+
+If `curl` is not available for any reason, use the manual Git steps below.
+
 ## Fresh installation on Termux (first setup)
 
 These steps are for a **new Termux installation with no packages or project files installed yet**.
