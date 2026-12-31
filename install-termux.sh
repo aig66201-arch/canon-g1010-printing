@@ -28,17 +28,18 @@ mkdir -p "$BASE/jobs" "$BASE/documents"
 cd "$BASE"
 chmod +x ./*.sh ./canon-web-start ./canon-web-stop ./canon-web-status ./install-termux.sh 2>/dev/null || true
 
-# Install the interactive `print` command for menu-based control.
+# Install separate commands: `canon` manages setup; `print` opens the printing UI.
 mkdir -p "$HOME/bin"
-cp "$BASE/print-menu.sh" "$HOME/bin/print"
-chmod +x "$HOME/bin/print"
+cp "$BASE/canon-menu.sh" "$HOME/bin/canon"
+cp "$BASE/print-command.sh" "$HOME/bin/print"
+chmod +x "$HOME/bin/canon" "$HOME/bin/print"
 for rc in "$HOME/.bashrc" "$HOME/.profile"; do
     touch "$rc"
-    if ! grep -Fq '# >>> canon-g1010-print command >>>' "$rc"; then
+    if ! grep -Fq '# >>> canon-g1010 commands >>>' "$rc"; then
         printf '\n%s\n%s\n%s\n' \
-            '# >>> canon-g1010-print command >>>' \
+            '# >>> canon-g1010 commands >>>' \
             'export PATH="$HOME/bin:$PATH"' \
-            '# <<< canon-g1010-print command <<<' >> "$rc"
+            '# <<< canon-g1010 commands <<<' >> "$rc"
     fi
 done
 export PATH="$HOME/bin:$PATH"
@@ -85,7 +86,10 @@ cat <<'DONE'
 ============================================================
  SETUP COMMANDS
 ============================================================
-Open the interactive menu from any directory:
+Manage installation / updates / deletion:
+  canon
+
+Open the interactive web printing page:
   print
 
 Start the local web print server directly:

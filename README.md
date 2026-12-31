@@ -1,6 +1,6 @@
 # Canon G1010 Printing for Termux — Complete Guide
 
-A local web control panel and terminal menu for the Canon G1010 printing scripts. This guide covers first-time setup, daily use, updates, troubleshooting, and complete removal.
+A local web printing interface plus a separate Termux setup manager for the Canon G1010 printing scripts. This guide covers first-time setup, daily use, updates, troubleshooting, and complete removal.
 
 > **Important:** This project is intended to run on Android inside Termux. A Canon G1010-compatible PPD/driver is still required inside Debian at `/root/Canon_G1010.ppd`; it is not bundled in this repository. Actual USB printing also requires the Termux:API Android app, the `termux-api` package, a suitable USB OTG connection, and Android USB permission.
 
@@ -9,7 +9,7 @@ A local web control panel and terminal menu for the Canon G1010 printing scripts
 1. [What the project does](#what-the-project-does)
 2. [First-time setup — easiest method](#first-time-setup--easiest-method)
 3. [First-time setup — manual method](#first-time-setup--manual-method)
-4. [Use the `print` menu](#use-the-print-menu)
+4. [Use the `canon` setup manager and `print` command](#use-the-canon-setup-manager-and-print-command)
 5. [Start, stop, and open the web printer](#start-stop-and-open-the-web-printer)
 6. [Printing modes](#printing-modes)
 7. [Update the project](#update-the-project)
@@ -37,7 +37,7 @@ Use this method on a fresh Termux installation. Install the **Termux** Android a
 curl -fsSL https://raw.githubusercontent.com/aig66201-arch/canon-g1010-printing/main/bootstrap-termux.sh | bash
 ```
 
-The bootstrap script updates Termux, installs Git, downloads the repository, and runs `install-termux.sh`. The installer installs Termux dependencies, sets up Debian with the required printing packages, copies the project into `~/canon-print`, and installs the `print` command in `~/bin`.
+The bootstrap script updates Termux, installs Git, downloads the repository, and runs `install-termux.sh`. The installer installs Termux dependencies, sets up Debian with the required printing packages, copies the project into `~/canon-print`, and installs two commands in `~/bin`: `canon` for install/update/delete and `print` for the interactive printing page.
 
 If the command says `curl: command not found`, use the manual method below. If the command fails because the repository folder already exists, see [Troubleshooting](#troubleshooting).
 
@@ -67,7 +67,7 @@ The installer will:
 - install Python, `proot-distro`, Git, and Termux API command support;
 - install the Python `rich` package used by the progress display;
 - copy the project to `~/canon-print` and create the document/job folders;
-- install the `print` menu command in `~/bin` and add `~/bin` to the shell PATH;
+- install the `canon` setup manager and `print` launcher in `~/bin`, and add `~/bin` to the shell PATH;
 - install a Debian container if one is not already installed;
 - update Debian and install Python, pypdf, Ghostscript, CUPS, Gutenprint, and USB utilities;
 - check whether `/root/Canon_G1010.ppd` exists inside Debian.
@@ -86,32 +86,52 @@ Install a compatible Canon G1010 driver/PPD there before attempting to print. Do
 
 The **Termux:API Android app** is separate from the `termux-api` package installed in Termux. Both are needed for the USB integration.
 
-## Use the `print` menu
+## Use the `canon` setup manager and `print` command
 
-After installation, type this from any directory:
+The two commands have separate jobs. **Do not use `print` to install or delete the project.**
+
+### `canon` — install, update, or delete
+
+Type this from any directory:
+
+```bash
+canon
+```
+
+The setup manager accepts either the number or letter:
+
+| Choice | Action | What it does |
+|---|---|---|
+| `1` or `I` | Install | Installs the project and its Termux/Debian dependencies. |
+| `2` or `U` | Update | Fetches the latest GitHub version and reruns the installer. |
+| `3` or `D` | Delete / uninstall | Removes the Canon project; offers an additional option to remove Debian too. |
+| `4` or `Q` | Quit | Exits the setup manager. |
+
+### `print` — open the interactive printing interface
+
+After installation, type:
 
 ```bash
 print
 ```
 
-If Termux says `print: command not found`, close and reopen Termux, or run:
+This starts the local web server and attempts to open the browser at `http://127.0.0.1:8765`. The interactive page is where you choose a PDF, select Normal Printing / Manual Duplex / Booklet, set pages, copies, quality and color, preview the document, and control the print job. If the browser does not open automatically, visit the address manually on the same phone.
+
+If either command says `command not found`, close and reopen Termux, or run:
 
 ```bash
 source ~/.bashrc
 export PATH="$HOME/bin:$PATH"
-print
 ```
 
-The menu accepts either the number or the letter shown:
+### Direct server controls (optional)
 
-| Choice | Action | What it does |
-|---|---|---|
-| `1` or `I` | Install / update | Downloads or updates the GitHub project and runs the installer. |
-| `2` or `S` | Start web printing | Starts the local web server and displays its address. |
-| `3` or `T` | Stop web server | Stops the local web server. |
-| `4` or `C` | Check status | Checks whether the web server is running. |
-| `5` or `U` | Uninstall / delete | Opens the removal choices described below. |
-| `6` or `Q` | Quit | Exits the menu. |
+```bash
+cd ~/canon-print
+./canon-web-status   # check status
+./canon-web-stop     # stop server
+./canon-web-start    # start server without opening browser
+```
 
 ## Start, stop, and open the web printer
 
@@ -156,7 +176,7 @@ Choose paper quality, color, page selection, and copy count in the web interface
 
 ## Update the project
 
-The menu's `1` / `I` option performs the update/install workflow. You can also run the installer manually from the repository checkout:
+Run `canon` and choose `1` / `I` to install or `2` / `U` to update. You can also run the installer manually from the repository checkout:
 
 ```bash
 cd ~/canon-g1010-printing
@@ -180,15 +200,15 @@ After confirming the new version works, you may remove the backup folder. The wo
 
 ## Uninstall and delete everything
 
-You can uninstall from the interactive menu:
+You can uninstall from the setup manager:
 
-1. Run `print`.
-2. Select `5` or `U`.
+1. Run `canon`.
+2. Select `3` or `D`.
 3. Select the removal level.
 4. Read the warning carefully.
 5. Type the exact word `DELETE` when asked to confirm. Any other response cancels the operation.
 
-The menu provides these choices:
+The deletion menu provides these choices:
 
 ### Choice 1 — Remove the Canon project only
 
@@ -196,7 +216,7 @@ This removes:
 
 - `~/canon-print` — the installed project, uploaded PDFs, job folders, and logs;
 - `~/canon-g1010-printing` — the Git repository checkout;
-- `~/bin/print` — the menu command;
+- `~/bin/print` and `~/bin/canon` — the project commands;
 - the PATH entries added by this project in `~/.bashrc` and `~/.profile`.
 
 It **does not** remove shared Termux packages or the Debian container. This is the safer choice if you use Debian or the installed packages for other work.
@@ -219,14 +239,14 @@ After uninstall, close and reopen Termux so the current shell no longer has a ca
 
 ### Manual removal if the menu is unavailable
 
-If the `print` command no longer works, you can remove the project files manually. This is equivalent to the project-only removal (Choice 1):
+If the `canon` setup manager is unavailable, you can remove the project files manually. This is equivalent to the project-only removal (Choice 1):
 
 ```bash
 cd ~
 cd ~/canon-print 2>/dev/null && ./canon-web-stop || true
 rm -rf "$HOME/canon-print"
 rm -rf "$HOME/canon-g1010-printing"
-rm -f "$HOME/bin/print"
+rm -f "$HOME/bin/print" "$HOME/bin/canon"
 ```
 
 Remove only the PATH block inserted by this project from `~/.bashrc` and `~/.profile` if it remains. The block is marked with these comments:
@@ -267,7 +287,7 @@ This means the local checkout and GitHub have different commit histories. First 
 
 ### Web page does not open
 
-Confirm the server is running with `print` → `4` / `C`, or run `cd ~/canon-print && ./canon-web-status`. Start it with `print` → `2` / `S`. Open `http://127.0.0.1:8765` on the same phone.
+Run `print` to start the server and open the interactive printing page. For status, run `cd ~/canon-print && ./canon-web-status`; to stop the server, run `cd ~/canon-print && ./canon-web-stop`.
 
 ### USB printer is not detected
 
