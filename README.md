@@ -38,14 +38,14 @@ Install **Termux** and **Termux:API** from the same trusted source (preferably F
 
 ### 2. Download the project
 
-If Git is not installed yet, install it and download the repository. Replace the URL below with your GitHub repository URL:
+If you prefer the manual Git installation instead of the one-command bootstrap, use your actual repository URL:
 
 ```bash
 pkg update -y
 pkg upgrade -y
 pkg install -y git
-git clone YOUR_GITHUB_REPOSITORY_URL canon-g1010-local-web-print
-cd canon-g1010-local-web-print
+git clone https://github.com/aig66201-arch/canon-g1010-printing.git
+cd canon-g1010-printing
 ```
 
 Alternatively, download the repository ZIP from GitHub, extract it in Termux, and `cd` into the extracted folder.
