@@ -1,0 +1,95 @@
+#!/data/data/com.termux/files/usr/bin/bash
+set -Eeuo pipefail
+
+# Fresh-install bootstrap for Canon G1010 Local Web Print.
+# Run from the extracted/cloned project directory: bash install-termux.sh
+
+SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
+BASE="$HOME/canon-print"
+
+say() { printf '\n\033[1;36m[CANON SETUP]\033[0m %s\n' "$*"; }
+warn() { printf '\n\033[1;33m[WARNING]\033[0m %s\n' "$*" >&2; }
+die() { printf '\n\033[1;31m[ERROR]\033[0m %s\n' "$*" >&2; exit 1; }
+
+[ -n "${PREFIX:-}" ] && [ -d "$PREFIX" ] || die "This installer must be run inside Termux on Android."
+
+say "Updating Termux package lists and installed packages..."
+pkg update -y
+pkg upgrade -y
+
+say "Installing Termux requirements..."
+pkg install -y python proot-distro termux-api git
+python -m pip install rich
+
+say "Copying project files into $BASE ..."
+mkdir -p "$BASE"
+cp -a "$SCRIPT_DIR/." "$BASE/"
+mkdir -p "$BASE/jobs" "$BASE/documents"
+cd "$BASE"
+chmod +x ./*.sh ./canon-web-start ./canon-web-stop ./canon-web-status ./install-termux.sh 2>/dev/null || true
+
+say "Checking the Debian container..."
+if ! proot-distro list 2>/dev/null | grep -qE '(^|[[:space:]])debian([[:space:]]|$)'; then
+    proot-distro install debian
+else
+    say "Debian is already installed."
+fi
+
+say "Installing Debian PDF and printing tools (this may take a while)..."
+proot-distro login debian -- bash -lc '
+    set -e
+    export DEBIAN_FRONTEND=noninteractive
+    apt-get update
+    apt-get install -y \
+        python3 python3-pip python3-pypdf \
+        ghostscript cups cups-filters printer-driver-gutenprint \
+        usbutils
+'
+
+say "Checking for the Canon G1010 PPD expected by the print engine..."
+if proot-distro login debian -- bash -lc \
+    'test -s /root/Canon_G1010.ppd'; then
+    say "Found /root/Canon_G1010.ppd."
+else
+    warn "The project archive does not include /root/Canon_G1010.ppd."
+    warn "The Debian packages were installed, but a Canon G1010-compatible PPD/driver still needs to be installed and placed at:"
+    warn "  Debian path: /root/Canon_G1010.ppd"
+    warn "Do not rename an unrelated printer PPD to this filename."
+fi
+
+say "Checking Termux USB command..."
+if ! command -v termux-usb >/dev/null 2>&1; then
+    warn "termux-usb is not available yet. Install the Termux:API Android app from the same trusted source as Termux, then reopen Termux and run:"
+    warn "  pkg install termux-api"
+else
+    say "termux-usb is available."
+fi
+
+cat <<'DONE'
+
+============================================================
+ SETUP COMMANDS
+============================================================
+Start the local web print server:
+  cd ~/canon-print
+  ./canon-web-start
+
+Open this on the SAME Android phone:
+  http://127.0.0.1:8765
+
+Check status:
+  ./canon-web-status
+
+Stop:
+  ./canon-web-stop
+
+IMPORTANT:
+- Connect the Canon G1010 using a USB OTG adapter.
+- Android may ask for USB permission when printing.
+- Install the Termux:API Android app as well as the termux-api package.
+- Printing requires a working Canon G1010-compatible PPD at
+  /root/Canon_G1010.ppd inside the Debian container.
+- Test with one copy first. USB transmission does not confirm that
+  the printer physically completed every page.
+============================================================
+DONE

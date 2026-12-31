@@ -1,0 +1,8 @@
+#!/data/data/com.termux/files/usr/bin/bash
+BASE="$HOME/canon-print"
+PIDFILE="$BASE/.canon-web-server.pid"
+if [ -f "$PIDFILE" ]; then
+  PID="$(cat "$PIDFILE" 2>/dev/null || true)"
+  if [ -n "$PID" ] && kill -0 "$PID" 2>/dev/null; then echo "RUNNING (PID $PID) — http://127.0.0.1:8765"; exit 0; fi
+fi
+echo "STOPPED"

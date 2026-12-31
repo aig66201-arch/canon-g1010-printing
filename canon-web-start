@@ -1,0 +1,27 @@
+#!/data/data/com.termux/files/usr/bin/bash
+set -e
+BASE="$HOME/canon-print"
+PIDFILE="$BASE/.canon-web-server.pid"
+mkdir -p "$BASE/jobs" "$BASE/documents"
+if [ -f "$PIDFILE" ]; then
+  PID="$(cat "$PIDFILE" 2>/dev/null || true)"
+  if [ -n "$PID" ] && kill -0 "$PID" 2>/dev/null; then
+    echo "Canon local print server is already running (PID $PID)."
+    echo "Open http://127.0.0.1:8765"
+    exit 0
+  fi
+  rm -f "$PIDFILE"
+fi
+cd "$BASE"
+nohup python3 "$BASE/server.py" >> "$BASE/server.log" 2>&1 &
+echo $! > "$PIDFILE"
+sleep 1
+PID="$(cat "$PIDFILE")"
+if kill -0 "$PID" 2>/dev/null; then
+  echo "Canon local print server started (PID $PID)."
+  echo "Open http://127.0.0.1:8765 in your Android browser."
+else
+  rm -f "$PIDFILE"
+  echo "Server failed to start. Check $BASE/server.log" >&2
+  exit 1
+fi

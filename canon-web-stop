@@ -1,0 +1,12 @@
+#!/data/data/com.termux/files/usr/bin/bash
+BASE="$HOME/canon-print"
+PIDFILE="$BASE/.canon-web-server.pid"
+if [ ! -f "$PIDFILE" ]; then echo "Canon local print server is not running."; exit 0; fi
+PID="$(cat "$PIDFILE" 2>/dev/null || true)"
+if [ -n "$PID" ] && kill -0 "$PID" 2>/dev/null; then
+  kill -TERM "$PID" 2>/dev/null || true
+  echo "Local web server stopped. Active print child processes are not intentionally terminated."
+else
+  echo "Removing stale server PID file."
+fi
+rm -f "$PIDFILE"
