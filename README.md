@@ -24,7 +24,7 @@ For a completely new Termux installation, install the Termux and Termux:API Andr
 curl -fsSL https://raw.githubusercontent.com/aig66201-arch/canon-g1010-printing/main/bootstrap-termux.sh | bash
 ```
 
-The bootstrap updates Termux, installs Git, downloads this repository, and launches `install-termux.sh`. The installer then installs the Termux and Debian dependencies and copies the project to `~/canon-print`. Keep an internet connection available throughout the first setup.
+The bootstrap updates Termux, installs Git, downloads this repository, and launches `install-termux.sh`. The installer then installs the Termux and Debian dependencies, copies the project to `~/canon-print`, and installs the `print` menu command in `~/bin`. After setup, reopen Termux and type `print` to use the menu. Keep an internet connection available throughout the first setup.
 
 If `curl` is not available for any reason, use the manual Git steps below.
 
@@ -87,6 +87,19 @@ The print engine expects this file inside Debian:
 That PPD is **not included in this project archive**. The installer installs the general Debian printing tools and checks for the file, but it cannot guarantee that the Canon G1010-specific driver is installed. Obtain a compatible driver/PPD for the Canon G1010 and install it at that exact Debian path before attempting to print. Do not rename an unrelated printer PPD to make the check pass.
 
 The Android **Termux:API app** must also be installed, in addition to the Termux `termux-api` package, for USB access to work.
+
+## Interactive `print` command (menu controls)
+
+After installation, close and reopen Termux (or run `source ~/.bashrc`). Then type `print` from any directory. Choose either the number or letter shown in the menu:
+
+- `1` / `I` — install or update from the GitHub repository;
+- `2` / `S` — start the local web-print server;
+- `3` / `T` — stop the server;
+- `4` / `C` — check server status;
+- `5` / `U` — uninstall/delete the project;
+- `6` / `Q` — quit.
+
+The uninstall menu offers two removal levels. The first removes the project folder (`~/canon-print`, including stored documents and jobs), the Git checkout (`~/canon-g1010-printing`) and the `print` command. The second does the same and also removes the `debian` proot-distro container; **this deletes all data inside that Debian container**, including anything unrelated that you stored there. Both options leave shared Termux packages installed (such as Git, Python and proot-distro), because those packages may be used by other scripts. The uninstall asks you to type `DELETE` before proceeding.
 
 ## Start / stop / status
 

@@ -28,6 +28,21 @@ mkdir -p "$BASE/jobs" "$BASE/documents"
 cd "$BASE"
 chmod +x ./*.sh ./canon-web-start ./canon-web-stop ./canon-web-status ./install-termux.sh 2>/dev/null || true
 
+# Install the interactive `print` command for menu-based control.
+mkdir -p "$HOME/bin"
+cp "$BASE/print-menu.sh" "$HOME/bin/print"
+chmod +x "$HOME/bin/print"
+for rc in "$HOME/.bashrc" "$HOME/.profile"; do
+    touch "$rc"
+    if ! grep -Fq '# >>> canon-g1010-print command >>>' "$rc"; then
+        printf '\n%s\n%s\n%s\n' \
+            '# >>> canon-g1010-print command >>>' \
+            'export PATH="$HOME/bin:$PATH"' \
+            '# <<< canon-g1010-print command <<<' >> "$rc"
+    fi
+done
+export PATH="$HOME/bin:$PATH"
+
 say "Checking the Debian container..."
 if ! proot-distro list 2>/dev/null | grep -qE '(^|[[:space:]])debian([[:space:]]|$)'; then
     proot-distro install debian
@@ -70,7 +85,10 @@ cat <<'DONE'
 ============================================================
  SETUP COMMANDS
 ============================================================
-Start the local web print server:
+Open the interactive menu from any directory:
+  print
+
+Start the local web print server directly:
   cd ~/canon-print
   ./canon-web-start
 
