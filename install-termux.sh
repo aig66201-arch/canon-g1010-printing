@@ -14,12 +14,12 @@ python -m pip install --upgrade rich
 say "Installing project into the single folder: $BASE"
 mkdir -p "$BASE"
 find "$SCRIPT_DIR" -mindepth 1 -maxdepth 1 ! -name '.git' ! -name 'jobs' ! -name 'documents' -exec cp -a -t "$BASE" -- {} +
-mkdir -p "$BASE/jobs" "$BASE/documents"
+mkdir -p "$BASE/jobs" "$BASE/documents" "$BASE/Canon"
 chmod +x "$BASE"/*.sh "$BASE"/canon-web-* 2>/dev/null || true
 mkdir -p "$HOME/bin"
 cp "$BASE/canon-menu.sh" "$HOME/bin/canon"
 cp "$BASE/print-command.sh" "$HOME/bin/print"
-chmod +x "$HOME/bin/canon" "$HOME/bin/print"
+chmod +x "$HOME/bin/canon" "$HOME/bin/print" "$BASE/print-menu.sh"
 for rc in "$HOME/.bashrc" "$HOME/.profile"; do
   touch "$rc"
   if ! grep -Fq '# >>> canon-g1010 commands >>>' "$rc"; then

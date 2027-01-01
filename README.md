@@ -1,79 +1,88 @@
 # Canon G1010 Printing for Termux
 
-## Main menu
+## Commands
 
-Run:
+- `canon install` — install or refresh the application and Debian printing dependencies.
+- `canon update` — download and apply the latest GitHub `main` branch.
+- `print` — open the interactive menu.
 
-```bash
-canon
+## Interactive menu
+
+The `print` command opens:
+
+```text
+CANON G1010 PRINT MANAGER
+1. Web UI
+2. Print
+0. Exit
 ```
 
-The menu is intentionally simple:
+### Web UI submenu
 
-1. **Web UI** — starts the local print server and opens `http://127.0.0.1:8765`.
-2. **Print** — asks for a PDF path, then starts the interactive terminal print workflow.
-3. **Exit** — closes the menu.
+The menu displays the current server status before the options:
 
-You can also run `print` to open the Web UI directly.
+```text
+========== WEB UI ==========
+Current status: RUNNING (PID ...) — http://127.0.0.1:8765
+1. Start Web
+2. Stop Web
+3. Back
+0. Back
+```
 
-## One-folder layout
+Start opens the local web interface. Stop stops the web server; active print child processes are not intentionally terminated.
 
-The installed application and its persistent data live in one folder:
+### Print submenu
+
+```text
+========== PRINT ==========
+1. Print Download/Canon folder
+2. Print (enter PDF path)
+3. Back
+0. Exit
+```
+
+Option 1 lists PDF files found in Android Downloads (`~/storage/downloads`), `~/canon-print/Canon`, and `~/canon-print/documents`. Option 2 asks for a full PDF path. After choosing a PDF, the existing print workflow asks for printing mode, page range, quality, color mode, copies and confirmation.
+
+## One application folder
+
+Application files and persistent documents/jobs live in:
 
 ```text
 ~/canon-print/
 ```
 
-That folder contains the web server, print scripts, uploaded documents, job data and logs. The `canon` and `print` command launchers are placed in `~/bin` so they can be run from any directory; there is no permanent Git checkout or second application folder.
+`~/bin/canon` and `~/bin/print` are small command launchers, not additional application folders. There is no permanent Git checkout. The PDF picker folders are `~/storage/downloads`, `~/canon-print/Canon`, and `~/canon-print/documents`.
 
 ## Install
 
-Install Termux and the Termux:API Android app from the same trusted distribution source. In Termux, run:
+Install Termux and the Termux:API Android app from the same trusted distribution source. In Termux:
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/aig66201-arch/canon-g1010-printing/main/bootstrap-termux.sh | bash
 ```
 
-When installation finishes, reopen Termux or run `source ~/.bashrc`, then type `canon`.
+Reopen Termux or run `source ~/.bashrc`, then use `canon install` or `print`.
 
 ## Update
-
-Run:
 
 ```bash
 canon update
 ```
 
-The updater downloads the latest `main` branch into a temporary staging directory, runs the installer, refreshes `~/canon-print` and removes the staging directory. Your documents and job folders are retained because the installer does not overwrite those folders. The update replaces application scripts with the latest repository version.
+The updater downloads the latest `main` branch to a temporary staging directory, runs the installer, refreshes `~/canon-print`, and removes the staging directory. The installer retains `jobs`, `documents`, and `Canon` folders.
 
 ## Printing requirements
 
 - Connect the Canon G1010 using a suitable USB OTG adapter and approve Android's USB permission prompt.
-- Install the Termux:API Android app and the Termux package with `pkg install termux-api`.
-- A compatible Canon G1010 PPD must be installed at `/root/Canon_G1010.ppd` inside Debian. It is not bundled in this archive.
+- Install the Termux:API Android app and Termux package (`pkg install termux-api`).
+- A compatible Canon G1010 PPD must be installed at `/root/Canon_G1010.ppd` inside Debian. It is not bundled here.
 - Debian, Ghostscript, CUPS, Gutenprint, Python and pypdf are installed by setup.
 - Test with one copy first. USB transmission completion does not prove that the printer physically completed every page.
 
-## Web UI
-
-The server listens only on the phone at `127.0.0.1:8765`. Select a PDF, preview it, choose Normal / Manual Duplex / Booklet mode, configure pages, copies, quality and color, then start the job. For manual duplex, follow the on-screen paper reinsertion prompt.
-
-If the browser does not open automatically, open `http://127.0.0.1:8765` manually.
-
-## Maintenance
-
-```bash
-canon update       # update to latest GitHub main
-canon install      # same as update
-canon delete       # remove Canon app and launchers; keep Debian
-canon delete-all   # also remove the entire Debian container and all its data
-```
-
-`canon delete-all` is destructive. Back up anything important in Debian first.
-
 ## Troubleshooting
 
-- **`canon: command not found`**: run `source ~/.bashrc`, then `export PATH="$HOME/bin:$PATH"`.
-- **Web UI not opening**: run `canon`, choose `1`, then open `http://127.0.0.1:8765`.
-- **USB not detected**: verify the Termux:API Android app and `termux-api` package are installed from compatible sources, reconnect OTG and approve the permission prompt.
-- **PPD warning**: install a genuine compatible Canon G1010 PPD at `/root/Canon_G1010.ppd` inside Debian. Do not rename an unrelated printer driver.
+- `canon` or `print` not found: run `source ~/.bashrc`, then `export PATH="$HOME/bin:$PATH"`.
+- Web UI: choose `print` → `1` → `1`, or open `http://127.0.0.1:8765`.
+- USB not detected: verify Termux:API app/package, reconnect OTG and approve permission.
+- PPD warning: install a genuine compatible Canon G1010 PPD at `/root/Canon_G1010.ppd` inside Debian.
