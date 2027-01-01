@@ -1,99 +1,84 @@
 #!/data/data/com.termux/files/usr/bin/bash
 set -Eeuo pipefail
-
+APP="$HOME/canon-print"
+BIN="$HOME/bin"
 REPO_URL="https://github.com/aig66201-arch/canon-g1010-printing.git"
-REPO_DIR="$HOME/canon-g1010-printing"
-APP_DIR="$HOME/canon-print"
-BIN_DIR="$HOME/bin"
-BRANCH="main"
+TMP="$HOME/.canon-update-tmp"
+say(){ printf '\n[CANON] %s\n' "$*"; }
+die(){ printf '[CANON ERROR] %s\n' "$*" >&2; exit 1; }
+need_termux(){ [ -n "${PREFIX:-}" ] && command -v pkg >/dev/null 2>&1 || die "Run inside Termux."; }
 
-say() { printf '[CANON] %s\n' "$*"; }
-die() { printf '[CANON ERROR] %s\n' "$*" >&2; exit 1; }
-need_termux() { [ -n "${PREFIX:-}" ] && command -v pkg >/dev/null 2>&1 || die "Run this command inside Termux on Android."; }
-
-install_project() {
-    need_termux
-    say "Updating Termux packages..."
-    pkg update -y
-    pkg upgrade -y
-    pkg install -y git curl
-    if [ -d "$REPO_DIR/.git" ]; then
-        say "Syncing repository to GitHub main..."
-        git -C "$REPO_DIR" fetch --depth=1 origin "$BRANCH"
-        git -C "$REPO_DIR" reset --hard FETCH_HEAD
-    elif [ -e "$REPO_DIR" ]; then
-        die "$REPO_DIR exists but is not a Git checkout. Rename it and retry."
-    else
-        say "Cloning repository..."
-        git clone --depth=1 --branch "$BRANCH" "$REPO_URL" "$REPO_DIR"
-    fi
-    bash "$REPO_DIR/install-termux.sh"
+install_from(){
+  local source="$1"
+  bash "$source/install-termux.sh"
 }
-
-update_project() {
-    need_termux
-    [ -d "$REPO_DIR/.git" ] || {
-        say "No Git checkout found; running install instead."
-        install_project
-        return
-    }
-    say "Fetching latest GitHub version..."
-    git -C "$REPO_DIR" fetch --depth=1 origin "$BRANCH"
-    # GitHub main is the source of truth. This avoids fast-forward/divergence failures.
-    # Local tracked edits/commits in the checkout are intentionally replaced.
-    git -C "$REPO_DIR" reset --hard FETCH_HEAD
-    say "Applying updated project and dependencies..."
-    bash "$REPO_DIR/install-termux.sh"
+update_project(){
+  need_termux
+  command -v git >/dev/null 2>&1 || pkg install -y git
+  say "Downloading the latest Canon project..."
+  rm -rf "$TMP"
+  git clone --depth=1 --branch main "$REPO_URL" "$TMP" || { rm -rf "$TMP"; die "Update download failed. Check internet and repository access."; }
+  say "Applying update to the single installation folder..."
+  bash "$TMP/install-termux.sh"
+  rm -rf "$TMP"
+  say "Update finished."
 }
-
-delete_project() {
-    need_termux
-    say "Stopping the Canon web server if running..."
-    [ -x "$APP_DIR/canon-web-stop" ] && "$APP_DIR/canon-web-stop" >/dev/null 2>&1 || true
-    rm -rf "$APP_DIR" "$REPO_DIR"
-    rm -f "$BIN_DIR/canon" "$BIN_DIR/print"
-    for rc in "$HOME/.bashrc" "$HOME/.profile"; do
-        [ -f "$rc" ] || continue
-        sed -i '/# >>> canon-g1010 commands >>>/,/# <<< canon-g1010 commands <<</d' "$rc" 2>/dev/null || true
-    done
-    say "Removed Canon project files, uploaded documents/jobs, Git checkout, and canon/print commands."
-    say "Shared Termux packages and the Debian container were kept."
-    say "To remove Debian too, run: canon delete-all"
+delete_project(){
+  need_termux
+  [ -x "$APP/canon-web-stop" ] && "$APP/canon-web-stop" >/dev/null 2>&1 || true
+  rm -rf "$APP"
+  rm -f "$BIN/canon" "$BIN/print"
+  for rc in "$HOME/.bashrc" "$HOME/.profile"; do
+    [ -f "$rc" ] || continue
+    sed -i '/# >>> canon-g1010 commands >>>/,/# <<< canon-g1010 commands <<</d' "$rc" || true
+  done
+  say "Canon application and its documents/jobs removed. Debian and shared packages kept."
 }
-
-delete_all() {
-    delete_project
-    if command -v proot-distro >/dev/null 2>&1; then
-        say "Removing Debian container and ALL data inside it..."
-        proot-distro remove debian
-    else
-        say "proot-distro is not installed; no Debian container was removed."
-    fi
-    say "Canon project and Debian container removal completed."
+delete_all(){ delete_project; command -v proot-distro >/dev/null 2>&1 && proot-distro remove debian || true; }
+web_ui(){
+  [ -x "$APP/canon-web-start" ] || die "Not installed. Run: canon update"
+  "$APP/canon-web-start"
+  if command -v termux-open-url >/dev/null 2>&1; then termux-open-url http://127.0.0.1:8765 || true
+  else say "Open http://127.0.0.1:8765 in your Android browser."
+  fi
 }
-
-usage() {
-    cat <<'HELP'
-Canon G1010 setup manager (non-interactive)
-
-Usage:
-  canon install     Install or reinstall the project and dependencies
-  canon update      Replace checkout with latest GitHub main and update install
-  canon delete      Remove Canon files, documents/jobs, and canon/print commands
-  canon delete-all  Same as delete, plus remove the entire Debian container
-  canon help        Show this help
-
-NOTE: update replaces local tracked Git changes in ~/canon-g1010-printing.
-      delete-all permanently removes all data inside the Debian container.
-      The print command remains the interactive printing interface.
-HELP
+print_cli(){
+  [ -x "$APP/booklet_print.sh" ] || die "Not installed. Run: canon update"
+  printf 'PDF file path (example: /sdcard/Download/file.pdf): '
+  IFS= read -r pdf
+  [ -n "$pdf" ] || { say "No file selected."; return; }
+  [ -f "$pdf" ] || die "File not found: $pdf"
+  "$APP/booklet_print.sh" "$pdf"
 }
-
-case "${1:-help}" in
-    install|i) install_project ;;
-    update|u) update_project ;;
-    delete|uninstall|d) delete_project ;;
-    delete-all|purge) delete_all ;;
-    help|-h|--help) usage ;;
-    *) usage >&2; exit 2 ;;
+usage(){ cat <<'EOF'
+Usage: canon [update|install|delete|delete-all|help]
+  canon        Open the main menu
+  canon update Download and apply the latest GitHub main version
+  canon install Install/update from the latest GitHub main version
+  canon delete Remove Canon files (keeps Debian)
+  canon delete-all Also remove the Debian container and all its data
+EOF
+}
+case "${1:-menu}" in
+ update|install|u|i) update_project; exit 0;;
+ delete|uninstall|d) delete_project; exit 0;;
+ delete-all|purge) delete_all; exit 0;;
+ help|-h|--help) usage; exit 0;;
+ menu) ;;
+ *) usage >&2; exit 2;;
 esac
+need_termux
+while true; do
+  printf '\n====================================\n'
+  printf '       CANON G1010 PRINT MANAGER\n'
+  printf '====================================\n'
+  printf '1. Web UI\n2. Print\n3. Exit\n'
+  printf 'Choose an option: '
+  IFS= read -r choice || exit 0
+  case "$choice" in
+    1) web_ui ;;
+    2) print_cli ;;
+    3) say "Goodbye."; exit 0 ;;
+    *) say "Invalid option. Please enter 1, 2, or 3." ;;
+  esac
+done
