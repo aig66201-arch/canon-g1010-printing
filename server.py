@@ -126,7 +126,10 @@ class Handler(BaseHTTPRequestHandler):
                 d=job_dir(parts[2]);
                 if not d: return self.send_json(404,{'error':'Job not found.'})
                 p=d/'job.log'; raw=p.read_text(errors='replace')[-16000:] if p.exists() else ''
-                return self.send_json(200,{'log':raw})
+                raw='\n'.join(line for line in raw.splitlines() if not line.lstrip().startswith('proot warning:'))
+                if 'Traceback (most recent call last)' in raw or 'ModuleNotFoundError' in raw:
+                    raw='PDF preparation could not be completed. The printing service encountered a dependency or processing issue. Please run `canon update` to repair the installation, then retry.'
+                return self.send_json(200,{'log':raw or 'No additional job details are available.'})
         if self.path=='/api/health': return self.send_json(200,{'ok':True,'host':HOST,'port':PORT})
         self.send_error(404)
 
@@ -152,7 +155,7 @@ class Handler(BaseHTTPRequestHandler):
             if m: return self.job_action(m.group(1),m.group(2))
             self.send_json(404,{'error':'Unknown endpoint.'})
         except ValueError as e: self.send_json(400,{'error':str(e)})
-        except Exception as e: self.send_json(500,{'error':f'Local server error: {e}'})
+        except Exception: self.send_json(500,{'error':'The request could not be completed due to a local printing service issue. Please restart the service and try again.'})
 
     def parse_multipart(self):
         ctype=self.headers.get('Content-Type','')
@@ -211,11 +214,17 @@ class Handler(BaseHTTPRequestHandler):
             pdf=d/'source.pdf'
             # Isolated job copy prevents later document replacement from affecting an active job.
             import shutil; shutil.copyfile(docdir/'source.pdf',pdf); os.chmod(pdf,0o600)
-            checker=['proot-distro','login','debian','--bind',f'{BASE / "booklet_impose.py"}:/tmp/canon-impose.py','--bind',f'{pdf}:/tmp/canon-check.pdf','--','python','/tmp/canon-impose.py',mode,'/tmp/canon-check.pdf',pages,'/tmp/canon-front.pdf','/tmp/canon-back.pdf']
+            checker=['proot-distro','login','debian','--bind',f'{BASE / "booklet_impose.py"}:/tmp/canon-impose.py','--bind',f'{pdf}:/tmp/canon-check.pdf','--','python3','/tmp/canon-impose.py',mode,'/tmp/canon-check.pdf',pages,'/tmp/canon-front.pdf','/tmp/canon-back.pdf']
             vr=subprocess.run(checker,capture_output=True,text=True,timeout=90)
             if vr.returncode:
                 import shutil; shutil.rmtree(d,ignore_errors=True)
-                raise ValueError(vr.stderr.strip() or 'Page selection or PDF preparation validation failed.')
+                diagnostic = (vr.stderr or '') + '\n' + (vr.stdout or '')
+                if 'No module named' in diagnostic and 'pypdf' in diagnostic:
+                    raise ValueError('PDF preparation is temporarily unavailable because a required component is not installed. Please run `canon update` to repair the printing dependencies, then try again.')
+                if 'Traceback (most recent call last)' in diagnostic or 'proot warning:' in diagnostic:
+                    raise ValueError('PDF preparation could not be completed. Please check the PDF and printing dependencies, then try again.')
+                message = next((line.strip() for line in reversed(diagnostic.splitlines()) if line.strip() and not line.lstrip().startswith('proot warning:')), '')
+                raise ValueError(message[:240] or 'PDF preparation could not be completed. Please try again.')
             meta={'id':jid,'request_id':reqid,'document_id':did,'filename':docmeta['filename'],'mode':mode,'pages':pages,'quality':quality,'color':color,'copies':int(copies),'page_count':docmeta['page_count'],'created_at':time.time()}
             write_json(d/'job.json',meta)
             status={**meta,'state':'queued','stage':'queued','detail':'Job accepted; waiting for printing engine.','bytes_sent':0,'total_bytes':0,'percent':0}

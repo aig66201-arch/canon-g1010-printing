@@ -13,12 +13,13 @@ web_menu(){
   echo "1. Start Web"
   echo "2. Stop Web"
   echo "3. Back"
-  echo "0. Back"
-  read -r -p "Choose an option: " c || return
+  echo "0. Exit"
+  read -r -p "Choose an option: " c || exit 0
   case "$c" in
    1) "$APP/canon-web-start"; command -v termux-open-url >/dev/null 2>&1 && termux-open-url http://127.0.0.1:8765 >/dev/null 2>&1 || true; pause ;;
    2) "$APP/canon-web-stop"; pause ;;
-   3|0) return ;;
+   3) return ;;
+   0) echo "Goodbye."; exit 0 ;;
    *) echo "Invalid option. Choose 1, 2, 3, or 0." ;;
   esac
  done

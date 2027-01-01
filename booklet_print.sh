@@ -139,7 +139,7 @@ proot-distro login debian \
   --bind "$INPUT:/tmp/booklet-source.pdf" \
   --bind "$BASE/booklet_impose.py:/tmp/booklet_impose.py" \
   --bind "$WORK_DIR:/tmp/booklet-work" \
-  -- bash -lc 'python /tmp/booklet_impose.py "$1" /tmp/booklet-source.pdf "$2" /tmp/booklet-work/booklet-front.pdf /tmp/booklet-work/booklet-back.pdf' \
+  -- bash -lc 'python3 /tmp/booklet_impose.py "$1" /tmp/booklet-source.pdf "$2" /tmp/booklet-work/booklet-front.pdf /tmp/booklet-work/booklet-back.pdf' \
   _ "$MODE" "$PAGE_SPEC" || fail "PDF preparation failed. No pages were sent to the printer."
 [ -s "$FRONT" ] || fail "Front/single-side PDF was not created."
 if [ "$MODE" != normal ]; then [ -s "$BACK" ] || fail "Back-side PDF was not created."; fi

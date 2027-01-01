@@ -27,10 +27,10 @@ Current status: RUNNING (PID ...) — http://127.0.0.1:8765
 1. Start Web
 2. Stop Web
 3. Back
-0. Back
+0. Exit
 ```
 
-Start opens the local web interface. Stop stops the web server; active print child processes are not intentionally terminated.
+Start opens the local web interface. Stop stops the web server; active print child processes are not intentionally terminated. Option 3 returns to the main menu. Option 0 exits the complete interactive script.
 
 ### Print submenu
 

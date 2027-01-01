@@ -37,6 +37,7 @@ proot-distro login debian -- bash -lc '
  export DEBIAN_FRONTEND=noninteractive
  apt-get update
  apt-get install -y python3 python3-pip python3-pypdf ghostscript cups cups-filters printer-driver-gutenprint usbutils
+ python3 -c "from pypdf import PdfReader, PdfWriter, Transformation" || { echo "PDF processing dependency installation failed." >&2; exit 1; }
 '
 if proot-distro login debian -- bash -lc 'test -s /root/Canon_G1010.ppd'; then
   say "Canon G1010 PPD found."
